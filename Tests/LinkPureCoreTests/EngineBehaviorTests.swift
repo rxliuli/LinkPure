@@ -109,24 +109,73 @@ final class EngineBehaviorTests: XCTestCase {
         XCTAssertEqual(already.url, "https://www.youtube.com/watch?v=jGTCHlxhtak&t=30")
     }
 
-    /// X / Twitter 的“复制链接”会带一个 `?a=` 分享标记，规则库里必须清掉它。
-    ///
-    /// 这两条规则原本只列了 cn / s / t / ref_src 等，`a=` 无人认领，
-    /// 于是整条链接回来是 notMatched，用户看到“没有可清理的参数”。
+    /// X / Twitter 的“复制链接”会由服务端 `create_share_link` 生成跟踪参数：
+    /// 早期是 `t=` / `a=`，后来改为随机两位参数名（如 `RO=`、`Ow=`、`2N=`），
+    /// 静态参数黑名单追不上，必须按 status 路径清理 query，同时不影响 `/search` 等页面。
     func testBundledRulesStripXShareParam() async throws {
         let rules = try RulesManager.loadBundledRules(includeRedirects: false)
+        let ids = Set(rules.map(\.id))
+        XCTAssertTrue(ids.contains("linkpure-x-status-params"))
+
         let cleaner = UrlCleaner(rules: rules)
 
-        let x = await cleaner.check(
+        // 旧格式 `?a=` 与 `?a=&s=20`
+        let legacy = await cleaner.check(
             "https://x.com/rxliuli/status/2122616954804670681?a=i41-xjzv7dRkWDLWc_Y"
         )
-        XCTAssertEqual(x.status, .matched)
-        XCTAssertEqual(x.url, "https://x.com/rxliuli/status/2122616954804670681")
+        XCTAssertEqual(legacy.status, .matched)
+        XCTAssertEqual(legacy.url, "https://x.com/rxliuli/status/2122616954804670681")
 
-        // 分享链接的常见组合：a= 与 s= 一起出现，且真正的 query 参数要留下
         let both = await cleaner.check("https://twitter.com/jack/status/20?a=abc&s=20")
         XCTAssertEqual(both.status, .matched)
         XCTAssertEqual(both.url, "https://twitter.com/jack/status/20")
+
+        // 新格式：随机 key（RO / Ow / 2N 等），单独出现或与 s=20 组合
+        let randomSamples: [(String, String)] = [
+            (
+                "https://x.com/rxliuli/status/2137652938071998527?RO=Vlc9a1DggZ1kG7dXH88",
+                "https://x.com/rxliuli/status/2137652938071998527"
+            ),
+            (
+                "https://x.com/rxliuli/status/2137663299265421751?Ow=5QhPMkcWd0nkDoJ1uok&s=20",
+                "https://x.com/rxliuli/status/2137663299265421751"
+            ),
+            (
+                "https://x.com/rxliuli/status/2137542902683443348?2N=-72yHFmQn9_R9nbUnGQ&s=20",
+                "https://x.com/rxliuli/status/2137542902683443348"
+            ),
+            (
+                "https://mobile.x.com/rxliuli/status/2137652938071998527/photo/1?RO=Vlc9a1DggZ1kG7dXH88#frag",
+                "https://mobile.x.com/rxliuli/status/2137652938071998527/photo/1#frag"
+            ),
+            (
+                "https://x.com/i/web/status/2137652938071998527?2N=-72yHFmQn9_R9nbUnGQ&s=20",
+                "https://x.com/i/web/status/2137652938071998527"
+            ),
+        ]
+        for (input, expected) in randomSamples {
+            let result = await cleaner.check(input)
+            XCTAssertEqual(result.status, .matched, "should clean \(input)")
+            XCTAssertEqual(result.url, expected, "unexpected output for \(input)")
+            XCTAssertEqual(cleaner.checkLocally(input), result)
+        }
+
+        // 已经干净的 status 链接保持幂等
+        let clean = await cleaner.check("https://x.com/rxliuli/status/2137652938071998527")
+        XCTAssertEqual(clean.status, .notMatched)
+
+        // 非 status 页面（搜索、发推 intent、mediaviewer、仿冒域名）不能被误伤
+        let untouched = [
+            "https://x.com/search?q=swift&f=live&pf=on",
+            "https://x.com/intent/tweet?text=hello",
+            "https://x.com/rxliuli/status/2137652938071998527/mediaviewer?photo=1&selectedIndex=0",
+            "https://notx.com/rxliuli/status/2137652938071998527?RO=Vlc9a1DggZ1kG7dXH88",
+        ]
+        for url in untouched {
+            let result = await cleaner.check(url)
+            XCTAssertEqual(result.status, .notMatched, "should not touch \(url)")
+            XCTAssertEqual(result.url, url)
+        }
     }
 
     /// 编辑器弹窗的“打开前预览”：能同步算的必须在弹窗出现前就给结果，

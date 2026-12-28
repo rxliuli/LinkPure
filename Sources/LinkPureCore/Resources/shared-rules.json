@@ -9682,6 +9682,27 @@
           "to": "https://www.youtube.com/watch?v=jGTCHlxhtak&si=Y3-TPEk0Q30Tp6P_"
         }
       ]
+    },
+    {
+      "id": "linkpure-x-status-params",
+      "regexFilter": "^https?://(?:[a-z0-9-]+\\.)*?(?:x|twitter)\\.com/(?:[^/?#]+/status(?:es)?|i/web/status)/\\d+(?:/(?:photo|video)/\\d+)?/?(?:\\?|#|$)",
+      "removeParams": [
+        ".+"
+      ],
+      "test": [
+        {
+          "from": "https://x.com/rxliuli/status/2137652938071998527?RO=Vlc9a1DggZ1kG7dXH88",
+          "to": "https://x.com/rxliuli/status/2137652938071998527"
+        },
+        {
+          "from": "https://x.com/rxliuli/status/2137663299265421751?Ow=5QhPMkcWd0nkDoJ1uok&s=20",
+          "to": "https://x.com/rxliuli/status/2137663299265421751"
+        },
+        {
+          "from": "https://x.com/rxliuli/status/2137542902683443348?2N=-72yHFmQn9_R9nbUnGQ&s=20",
+          "to": "https://x.com/rxliuli/status/2137542902683443348"
+        }
+      ]
     }
   ]
 }

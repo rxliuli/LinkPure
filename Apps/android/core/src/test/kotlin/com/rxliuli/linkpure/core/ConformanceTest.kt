@@ -69,4 +69,38 @@ class ConformanceTest {
         println("checkLocally 与 check 在 $compared / $total 条向量上逐字段一致")
         assertEquals(total, compared)
     }
+
+    @Test
+    fun bundledRulesStripXRandomShareParams() = runBlocking {
+        val rules = RulesManager.loadBundledRules(includeRedirects = false)
+        val cleaner = UrlCleaner(rules = rules)
+
+        val cases = listOf(
+            "https://x.com/rxliuli/status/2137652938071998527?RO=Vlc9a1DggZ1kG7dXH88" to
+                "https://x.com/rxliuli/status/2137652938071998527",
+            "https://x.com/rxliuli/status/2137663299265421751?Ow=5QhPMkcWd0nkDoJ1uok&s=20" to
+                "https://x.com/rxliuli/status/2137663299265421751",
+            "https://x.com/rxliuli/status/2137542902683443348?2N=-72yHFmQn9_R9nbUnGQ&s=20" to
+                "https://x.com/rxliuli/status/2137542902683443348",
+            "https://mobile.x.com/rxliuli/status/2137652938071998527/photo/1?RO=Vlc9a1DggZ1kG7dXH88#frag" to
+                "https://mobile.x.com/rxliuli/status/2137652938071998527/photo/1#frag",
+        )
+        for ((input, expected) in cases) {
+            val result = cleaner.check(input)
+            assertEquals(CheckStatus.MATCHED, result.status, "should clean $input")
+            assertEquals(expected, result.url, "unexpected output for $input")
+            assertEquals(result, cleaner.checkLocally(input))
+        }
+
+        val untouched = listOf(
+            "https://x.com/search?q=swift&f=live&pf=on",
+            "https://x.com/rxliuli/status/2137652938071998527/mediaviewer?photo=1&selectedIndex=0",
+            "https://notx.com/rxliuli/status/2137652938071998527?RO=Vlc9a1DggZ1kG7dXH88",
+        )
+        for (url in untouched) {
+            val result = cleaner.check(url)
+            assertEquals(CheckStatus.NOT_MATCHED, result.status, "should not touch $url")
+            assertEquals(url, result.url)
+        }
+    }
 }
