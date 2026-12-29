@@ -101,14 +101,14 @@ jobs:
   # 只有 xcodebuild 编译得到——少了这个 job，改 RuleEditorView.swift 也能全绿。
   apps-compile:
     name: Build apps (unsigned)
-    runs-on: macos-latest
+    runs-on: [self-hosted, macOS, ARM64, xcode-27]
     steps:
       - uses: actions/checkout@v6
       # .xcodeproj 是 xcodegen 的产物、且在 .gitignore 里，CI 上必须现生成。
       # （project.yml 才是工程配置的唯一来源。）
       - name: Generate Xcode project
         run: |
-          brew install xcodegen
+          command -v xcodegen >/dev/null 2>&1 || brew install xcodegen
           xcodegen generate
       # 只做编译检查。签名证书 / 描述文件 / 上传 App Store 都是发布 job 的事，
       # 跟 PR 无关，也不该让 PR 拿到那些 secret。

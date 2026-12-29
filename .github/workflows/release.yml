@@ -111,7 +111,7 @@ jobs:
     name: ${{ matrix.platform }} → App Store Connect
     needs: version
     if: needs.version.outputs.run == 'true'
-    runs-on: macos-latest
+    runs-on: [self-hosted, macOS, ARM64, xcode-27]
     timeout-minutes: 40
     environment: release-macOS
     strategy:
@@ -128,7 +128,7 @@ jobs:
 
       - name: Generate Xcode project
         run: |
-          brew install xcodegen
+          command -v xcodegen >/dev/null 2>&1 || brew install xcodegen
           xcodegen generate
 
       # release=false 时只演练到通过 Apple 的校验为止（不上传）。注意演练也会真去
@@ -189,7 +189,7 @@ jobs:
     name: macOS → notarized DMG
     needs: version
     if: needs.version.outputs.run == 'true'
-    runs-on: macos-latest
+    runs-on: [self-hosted, macOS, ARM64, xcode-27]
     timeout-minutes: 60
     environment: release-macOS
     steps:
@@ -197,7 +197,7 @@ jobs:
 
       - name: Generate Xcode project
         run: |
-          brew install xcodegen
+          command -v xcodegen >/dev/null 2>&1 || brew install xcodegen
           xcodegen generate
 
       # 产物默认叫 <App>-macos.dmg（= LinkPure-macos.dmg，cask 的 url 依赖这个名字），
